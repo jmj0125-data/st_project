@@ -334,194 +334,136 @@ with st.expander("데이터 기본 정보 확인"):
         col3.metric("데이터 행 수", f"{len(year_df):,}개")
 
 
+
 # --------------------------------------------------
-# 수도권과 비수도권 산점도 및 회귀 분석
+# 2010년과 2026년 학교별 재학생 수 산점도
 # --------------------------------------------------
 
 st.divider()
-
-st.header("1. 수도권과 비수도권 학생 수 변화")
+st.header("2010년과 2026년 학교별 재학생 수 비교")
 
 st.write(
-    "각 학교의 2010년과 2026년 학생 수를 산점도로 나타내고, "
-    "연도와 학생 수 사이의 회귀 직선을 비교합니다."
+    "점 하나는 하나의 학교를 의미합니다. "
+    "2010년 재학생 수와 2026년 재학생 수를 비교합니다."
 )
 
-region_colors = {
-    "수도권": "#2878B5",
-    "비수도권": "#E87532"
-}
+# 학교별로 2010년과 2026년 학생 수 정리
+school_pivot = df.pivot_table(
+    index="학교식별",
+    columns="연도",
+    values="학생수(계)",
+    aggfunc="sum"
+)
 
+# 두 연도 데이터가 모두 있는 학교만 사용
+school_pivot = school_pivot.reindex(columns=[2010, 2026])
+school_pivot = school_pivot.dropna(subset=[2010, 2026])
+
+# 학교 정보 추가
+school_info = (
+    df[["학교식별", "시도교육청"]]
+    .drop_duplicates(subset=["학교식별"])
+)
+
+school_compare = school_pivot.reset_index().merge(
+    school_info,
+    on="학교식별",
+    how="left"
+)
+
+# 수도권 / 비수도권 구분
+school_compare["권역"] = school_compare["시도교육청"].apply(
+    lambda x: "수도권"
+    if any(region in str(x) for region in ["서울", "경기", "인천"])
+    else "비수도권"
+)
+
+# 산점도 생성
 fig = go.Figure()
 
-correlation_results = {}
+for region, color in [
+    ("수도권", "#2878B5"),
+    ("비수도권", "#E87532")
+]:
+    data = school_compare[school_compare["권역"] == region]
 
-for region in ["수도권", "비수도권"]:
-
-    region_df = df[
-        df[REGION_COLUMN] == region
-    ].copy()
-
-    if len(region_df) < 2:
-        continue
-
-    x = region_df["연도"].to_numpy(dtype=float)
-    y = region_df["학생수(계)"].to_numpy(dtype=float)
-
-    # 상관계수
-    if np.std(x) > 0 and np.std(y) > 0:
-        corr = np.corrcoef(x, y)[0, 1]
-    else:
-        corr = np.nan
-
-    correlation_results[region] = corr
-
-    # 산점도
-    fig.add_trace(
-        go.Scatter(
-            x=x,
-            y=y,
-            mode="markers",
-            name=f"{region} 학교",
-            marker=dict(
-                color=region_colors[region],
-                size=6,
-                opacity=0.45
-            ),
-            customdata=region_df[
-                ["학교명", "시도교육청", "지역", "학생수(계)"]
-            ].to_numpy(),
-            hovertemplate=(
-                "연도: %{x}년<br>"
-                "학교: %{customdata[0]}<br>"
-                "시도교육청: %{customdata[1]}<br>"
-                "지역: %{customdata[2]}<br>"
-                "학생 수: %{y:,.0f}명"
-                "<extra></extra>"
-            )
+    fig.add_trace(go.Scatter(
+        x=data[2010],
+        y=data[2026],
+        mode="markers",
+        name=region,
+        marker=dict(
+            size=7,
+            color=color,
+            opacity=0.6
+        ),
+        text=data["학교식별"],
+        hovertemplate=(
+            "학교: %{text}<br>"
+            "2010년 재학생 수: %{x:,.0f}명<br>"
+            "2026년 재학생 수: %{y:,.0f}명"
+            "<extra></extra>"
         )
+    ))
+
+# 두 연도의 학생 수가 같은 기준선
+max_value = max(
+    school_compare[2010].max(),
+    school_compare[2026].max()
+)
+
+fig.add_trace(go.Scatter(
+    x=[0, max_value],
+    y=[0, max_value],
+    mode="lines",
+    name="학생 수 동일 기준선",
+    line=dict(
+        color="gray",
+        dash="dash",
+        width=2
     )
-
-    # 회귀 직선
-    slope, intercept = np.polyfit(x, y, 1)
-
-    x_line = np.array([2010, 2026])
-    y_line = slope * x_line + intercept
-
-    fig.add_trace(
-        go.Scatter(
-            x=x_line,
-            y=y_line,
-            mode="lines",
-            name=f"{region} 회귀 직선",
-            line=dict(
-                color=region_colors[region],
-                width=4
-            ),
-            hovertemplate=(
-                "연도: %{x}년<br>"
-                "회귀 예측 학생 수: %{y:,.1f}명"
-                "<extra></extra>"
-            )
-        )
-    )
+))
 
 fig.update_layout(
-    title="2010년과 2026년 수도권·비수도권 학교 학생 수 비교",
-    xaxis_title="연도",
-    yaxis_title="학생 수(명)",
-    xaxis=dict(
-        tickmode="array",
-        tickvals=[2010, 2026],
-        ticktext=["2010년", "2026년"]
-    ),
-    hovermode="closest",
-    legend_title="지역 구분",
+    title="2010년과 2026년 학교별 재학생 수 비교",
+    xaxis_title="2010년 재학생 수(명)",
+    yaxis_title="2026년 재학생 수(명)",
+    template="plotly_white",
     height=650,
-    template="plotly_white"
+    hovermode="closest"
 )
 
 st.plotly_chart(fig, use_container_width=True)
 
-
-# --------------------------------------------------
-# 상관계수 표시
-# --------------------------------------------------
-
-st.subheader("상관계수 비교")
-
-col1, col2 = st.columns(2)
-
-for col, region in zip(
-    [col1, col2],
-    ["수도권", "비수도권"]
-):
-
-    value = correlation_results.get(region, np.nan)
-
-    with col:
-        if pd.notna(value):
-            st.metric(
-                f"{region} 상관계수",
-                f"{value:.4f}"
-            )
-        else:
-            st.metric(
-                f"{region} 상관계수",
-                "계산 불가"
-            )
-
-st.caption(
-    "상관계수는 -1부터 1까지의 값을 가지며, "
-    "1에 가까울수록 양의 상관관계, -1에 가까울수록 음의 상관관계를 의미합니다."
+# 비교 가능한 학교 수 표시
+st.write(
+    f"비교 가능한 학교 수: **{len(school_compare):,}개**"
 )
 
+# 학교별 학생 수 변화 표
+school_compare["학생 수 변화"] = (
+    school_compare[2026] - school_compare[2010]
+)
 
-# --------------------------------------------------
-# 회귀 분석 결과 표
-# --------------------------------------------------
+result = school_compare[
+    ["학교식별", "시도교육청", 2010, 2026, "학생 수 변화"]
+].rename(columns={
+    2010: "2010년 재학생 수",
+    2026: "2026년 재학생 수"
+})
 
-st.subheader("회귀 직선 분석 결과")
-
-regression_rows = []
-
-for region in ["수도권", "비수도권"]:
-
-    part = df[df[REGION_COLUMN] == region]
-
-    if len(part) < 2:
-        continue
-
-    x = part["연도"].to_numpy(dtype=float)
-    y = part["학생수(계)"].to_numpy(dtype=float)
-
-    slope, intercept = np.polyfit(x, y, 1)
-
-    regression_rows.append({
-        "지역 구분": region,
-        "기울기(연간 변화량)": slope,
-        "2010년 회귀 예측": slope * 2010 + intercept,
-        "2026년 회귀 예측": slope * 2026 + intercept,
-        "16년간 예측 변화량": slope * 16
-    })
-
-regression_df = pd.DataFrame(regression_rows)
+st.subheader("학교별 재학생 수 변화")
 
 st.dataframe(
-    regression_df.style.format({
-        "기울기(연간 변화량)": "{:,.2f}명",
-        "2010년 회귀 예측": "{:,.2f}명",
-        "2026년 회귀 예측": "{:,.2f}명",
-        "16년간 예측 변화량": "{:,.2f}명"
+    result.sort_values("학생 수 변화", ascending=False).style.format({
+        "2010년 재학생 수": "{:,.0f}명",
+        "2026년 재학생 수": "{:,.0f}명",
+        "학생 수 변화": "{:+,.0f}명"
     }),
     use_container_width=True,
     hide_index=True
 )
 
-st.caption(
-    "회귀 직선은 각 연도에 속한 학교별 학생 수를 하나의 관측값으로 사용합니다. "
-    "기울기는 학교별 관측값을 기준으로 한 연간 평균 변화 추세입니다."
-)
 
 
 # --------------------------------------------------
