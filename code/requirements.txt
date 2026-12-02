@@ -3,5 +3,4 @@ pandas
 numpy
 plotly
 requests
-openpyxl
-xlrd
+scikit-learn
