@@ -485,7 +485,7 @@ metric3.metric("R²", f"{baseline_r2:.4f}")
 st.caption(
     f"학습 학교 {len(X_train):,}개 / 테스트 학교 {len(X_test):,}개 · "
     "학습 데이터 평균 예측값: "
-    f"{baseline_model.constant_[0]:,.2f}명"
+    f"{y_train.mean():,.2f}명"
 )
 
 st.info(
