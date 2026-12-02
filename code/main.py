@@ -6,6 +6,9 @@ import plotly.graph_objects as go
 import requests
 from io import BytesIO
 from urllib.parse import quote
+from sklearn.model_selection import train_test_split
+from sklearn.dummy import DummyRegressor
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
 # --------------------------------------------------
 # 기본 설정
@@ -438,6 +441,56 @@ st.plotly_chart(fig, use_container_width=True)
 # 비교 가능한 학교 수 표시
 st.write(
     f"비교 가능한 학교 수: **{len(school_compare):,}개**"
+)
+
+# --------------------------------------------------
+# 평균 모델(기준선) 평가
+# --------------------------------------------------
+
+st.divider()
+st.header("평균 모델(기준선) 평가")
+
+st.write(
+    "학습 데이터의 2026년 재학생 수 평균을 모든 테스트 학교의 "
+    "예측값으로 사용하는 가장 단순한 기준 모델입니다."
+)
+
+# X: 2010년 학교별 재학생 수, y: 2026년 학교별 재학생 수
+X = school_compare[[2010]].astype(float)
+y = school_compare[2026].astype(float)
+
+# 다른 회귀 모델과 비교할 때도 동일한 분할 조건을 사용해야 합니다.
+X_train, X_test, y_train, y_test = train_test_split(
+    X,
+    y,
+    test_size=0.2,
+    random_state=42
+)
+
+# 평균 모델 학습 및 예측
+baseline_model = DummyRegressor(strategy="mean")
+baseline_model.fit(X_train, y_train)
+baseline_pred = baseline_model.predict(X_test)
+
+# 평가 지표 계산
+baseline_mae = mean_absolute_error(y_test, baseline_pred)
+baseline_mse = mean_squared_error(y_test, baseline_pred)
+baseline_r2 = r2_score(y_test, baseline_pred)
+
+metric1, metric2, metric3 = st.columns(3)
+metric1.metric("MAE", f"{baseline_mae:,.2f}명")
+metric2.metric("MSE", f"{baseline_mse:,.2f}")
+metric3.metric("R²", f"{baseline_r2:.4f}")
+
+st.caption(
+    f"학습 학교 {len(X_train):,}개 / 테스트 학교 {len(X_test):,}개 · "
+    "학습 데이터 평균 예측값: "
+    f"{baseline_model.constant_[0]:,.2f}명"
+)
+
+st.info(
+    "다른 회귀 모델과 공정하게 비교하려면 같은 학교 데이터, "
+    "같은 train_test_split 조건(test_size=0.2, random_state=42)을 사용하세요."
 )
 
 # 학교별 학생 수 변화 표
@@ -993,4 +1046,5 @@ st.markdown("""
 st.caption(
     "데이터 출처: jmj0125-data/st_project GitHub 저장소"
 )
+
 
