@@ -59,3 +59,5 @@ code/main.py 실행. 필요한 라이브러리는 requirements.txt.
 
 ## 배포(선택)
 스트림릿 주소: https://stproject-21026.streamlit.app/
+
+포스터 주소 : https://docs.google.com/presentation/d/1Q9a4tMswZEa58T-B-j4D3kZjbPXQzkLH93Y9s64SMII/edit?usp=sharing
